@@ -27,6 +27,18 @@
     "splash": {
       "backgroundColor": "#F6F4EF"
     },
-    "backgroundColor": "#F6F4EF"
+    "backgroundColor": "#F6F4EF",
+    "owner": "catmegahey",
+    "extra": {
+      "eas": {
+        "projectId": "ae6d18aa-6f11-4ef3-a3be-81b583f46dc5"
+      }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/ae6d18aa-6f11-4ef3-a3be-81b583f46dc5"
+    },
+    "runtimeVersion": {
+      "policy": "sdkVersion"
+    }
   }
 }

@@ -4,7 +4,15 @@ Steady merges the Freeweight gym tracker and the habit and challenge app into on
 
 The screens, visual style and sample data come from the "Habit and Freeweight core loop prototype" design canvas. The rules come from "Habit & challenge app: product spec v1".
 
-## Run it on your phone
+## Open it on your phone (no computer needed)
+
+The app is published with EAS Update on the `preview` channel. Install **Expo Go** (SDK 58), then scan this link as a QR code, or open it on the phone:
+
+`exp://u.expo.dev/ae6d18aa-6f11-4ef3-a3be-81b583f46dc5?channel-name=preview&runtime-version=exposdk:58.0.0`
+
+To publish a new version to the same link: `EXPO_TOKEN=... npx eas-cli update --branch preview --environment preview --message "..."`
+
+## Run it from your computer
 
 1. Install **Expo Go** from the App Store or Google Play. This project uses Expo SDK 58, so update Expo Go if you already have it.
 2. On your computer, with Node 20 or newer:
