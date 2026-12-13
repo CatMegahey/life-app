@@ -3,7 +3,13 @@ import { AppState, Habit, Log, Workout } from './types';
 import { addDays, DEMO_TODAY, diffDays, range, weekStart, weekday, fmtShort } from './dates';
 import { ALCOHOL_TIMELINE, isBodyweight, templateById, ROUTINES } from './data/catalog';
 
-export const TODAY = DEMO_TODAY;
+/** The day the app is on. Your own data follows the real calendar; the demo stays on Monday 14 December. */
+export let TODAY = DEMO_TODAY;
+export function setToday(d: string) { TODAY = d; }
+export function localToday() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 
 // ---------- formatting ----------
 export const fmtInt = (n: number) => Math.round(n).toLocaleString('en-GB');

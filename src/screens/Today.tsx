@@ -10,7 +10,7 @@ import { fmtLongComma, WEEKDAYS, weekday } from '../dates';
 import { Habit } from '../types';
 
 export default function Today() {
-  const { state } = useStore();
+  const { state, actions } = useStore();
   const nav = useNav();
   const train = state.habits.find((h) => h.type === 'training');
   const others = state.habits.filter((h) => h.type !== 'training' && h.status === 'active');
@@ -24,6 +24,14 @@ export default function Today() {
         </View>
         <Avatar onPress={() => nav.push({ name: 'settings' })} />
       </Row>
+
+      {state.demo ? (
+        <Pressable accessibilityRole="button" onPress={async () => { await actions.exitDemo(); nav.resetTo([]); }}
+          style={{ backgroundColor: C.cream, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text style={{ flex: 1, fontFamily: F.medium, fontSize: 13, color: C.eyebrow }}>You're looking at demo data, set on 14 December.</Text>
+          <Text style={{ fontFamily: F.bold, fontSize: 13, color: C.green }}>Back to my data</Text>
+        </Pressable>
+      ) : null}
 
       <View style={{ backgroundColor: C.surface, borderRadius: 22, padding: 18, gap: 8, ...shadow }}>
         <Eyebrow>Today's why</Eyebrow>

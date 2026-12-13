@@ -1,20 +1,29 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState as RNAppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ActiveWorkout, AppState, Baseline, Habit, HabitType, Log, Mood, Settings, Workout } from './types';
-import { demoState, emptyState, HABIT_TRAIN, seedWorkouts, STATE_VERSION } from './data/seed';
-import { templateById } from './data/catalog';
-import { floorOf, previousFor, routineById, TODAY } from './engine';
+import { ActiveWorkout, AppState, Baseline, Exercise, Habit, HabitType, Log, Mood, Settings, Workout } from './types';
+import { demoState, emptyState, HABIT_TRAIN, STATE_VERSION } from './data/seed';
+import { setCustomExercises, templateById } from './data/catalog';
+import { floorOf, localToday, previousFor, routineById, setToday, TODAY } from './engine';
+import { DEMO_TODAY } from './dates';
 import { addDays } from './dates';
 import { C } from './theme';
 
-const KEY = 'steady-state';
+// Your own data and the demo story live under separate keys, so looking at the demo never touches your log.
+const KEY_REAL = 'steady-state';
+const KEY_DEMO = 'steady-demo';
+const KEY_MODE = 'steady-mode';
+const keyFor = (s: AppState) => (s.demo ? KEY_DEMO : KEY_REAL);
+
+export const BACKUP_KIND = 'steady-backup';
 
 /** A full routine counts as a success once two thirds of its sets are ticked. The 10-minute version is always partial. */
 export const SUCCESS_SHARE = 2 / 3;
 
 export interface OnboardingChoices {
   picks: string[];
-  importFreeweight: boolean;
+  imported: Workout[];
+  importedExercises: Exercise[];
   trainDays: number[];
   split: Settings['split'];
   allowFloor: boolean;
@@ -46,9 +55,10 @@ function makeActive(s: AppState, routineId: string): ActiveWorkout {
       const prev = previousFor(s, ex.exerciseId);
       return {
         exerciseId: ex.exerciseId,
+        // Start from what you lifted last time, falling back to the routine's plan.
         sets: ex.sets.map((set, i) => ({
-          kg: set.kg ? fmtNum(set.kg) : '',
-          reps: String(set.reps),
+          kg: (prev[i]?.kg ?? set.kg) ? fmtNum(prev[i]?.kg ?? set.kg) : '',
+          reps: String(prev[i]?.reps ?? set.reps),
           prev: prev[i] ? (prev[i].kg ? `${fmtNum(prev[i].kg)} kg × ${prev[i].reps}` : `${prev[i].reps} reps`) : '–',
           done: false,
         })),
@@ -66,26 +76,95 @@ function useStoreValue() {
   const loaded = useRef(false);
 
   useEffect(() => {
-    AsyncStorage.getItem(KEY)
-      .then((raw) => {
-        const parsed = raw ? (JSON.parse(raw) as AppState) : null;
-        setState(parsed && parsed.version === STATE_VERSION ? parsed : emptyState());
-      })
+    (async () => {
+      const read = async (k: string) => {
+        const raw = await AsyncStorage.getItem(k);
+        const p = raw ? (JSON.parse(raw) as AppState) : null;
+        return p && p.version === STATE_VERSION ? p : null;
+      };
+      let mode = await AsyncStorage.getItem(KEY_MODE);
+      let real = await read(KEY_REAL);
+      // Earlier builds kept the demo under the main key: move it aside so your own data starts clean.
+      if (real?.demo) {
+        await AsyncStorage.setItem(KEY_DEMO, JSON.stringify(real));
+        await AsyncStorage.removeItem(KEY_REAL);
+        real = null;
+        mode = 'demo';
+      }
+      if (mode === 'demo') setState((await read(KEY_DEMO)) ?? demoState());
+      else setState(real ?? emptyState());
+    })()
       .catch(() => setState(emptyState()))
       .finally(() => { loaded.current = true; });
   }, []);
 
   useEffect(() => {
     if (!state || !loaded.current) return;
-    const t = setTimeout(() => AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => {}), 250);
+    const t = setTimeout(() => {
+      AsyncStorage.setItem(keyFor(state), JSON.stringify(state)).catch(() => {});
+      AsyncStorage.setItem(KEY_MODE, state.demo ? 'demo' : 'real').catch(() => {});
+    }, 250);
     return () => clearTimeout(t);
   }, [state]);
+
+  // Follow the real calendar: re-render when the date changes or the app comes back to the front.
+  const [, setDay] = useState(localToday());
+  useEffect(() => {
+    const check = () => setDay(localToday());
+    const t = setInterval(check, 30000);
+    const sub = RNAppState.addEventListener('change', (st) => { if (st === 'active') check(); });
+    return () => { clearInterval(t); sub.remove(); };
+  }, []);
+  if (state) {
+    setToday(state.demo ? DEMO_TODAY : localToday());
+    setCustomExercises(state.customExercises ?? []);
+  }
 
   const update = useCallback((fn: (s: AppState) => AppState) => setState((s) => (s ? fn(s) : s)), []);
 
   const actions = useMemo(() => ({
-    loadDemo: () => setState(demoState()),
-    startOver: () => setState(emptyState()),
+    /** Look at the demo story. Your own data is saved first and stays untouched. */
+    loadDemo: async () => {
+      setState((s) => {
+        if (s && !s.demo) AsyncStorage.setItem(KEY_REAL, JSON.stringify(s)).catch(() => {});
+        return s;
+      });
+      const raw = await AsyncStorage.getItem(KEY_DEMO).catch(() => null);
+      const saved = raw ? (JSON.parse(raw) as AppState) : null;
+      setState(saved && saved.version === STATE_VERSION ? saved : demoState());
+    },
+    resetDemo: () => setState(demoState()),
+    /** Leave the demo and come back to your own data. */
+    exitDemo: async () => {
+      setState((s) => {
+        if (s?.demo) AsyncStorage.setItem(KEY_DEMO, JSON.stringify(s)).catch(() => {});
+        return s;
+      });
+      const raw = await AsyncStorage.getItem(KEY_REAL).catch(() => null);
+      const saved = raw ? (JSON.parse(raw) as AppState) : null;
+      setState(saved && saved.version === STATE_VERSION ? saved : emptyState());
+    },
+    /** Wipe your own data and go back to the welcome screen. */
+    startOver: () => { AsyncStorage.removeItem(KEY_REAL).catch(() => {}); setState(emptyState()); },
+
+    backupJson: (s: AppState) => JSON.stringify({ kind: BACKUP_KIND, exportedAt: new Date().toISOString(), state: { ...s, active: undefined } }, null, 1),
+    /** Replace your own data with a backup file's. Throws with a readable message if the file is wrong. */
+    restoreBackup: (text: string) => {
+      let parsed: any;
+      try { parsed = JSON.parse(text); } catch { throw new Error("This file isn't a Steady backup."); }
+      const st = parsed?.kind === BACKUP_KIND ? parsed.state : null;
+      if (!st || !Array.isArray(st.habits) || !Array.isArray(st.logs) || !Array.isArray(st.workouts)) throw new Error("This file isn't a Steady backup.");
+      const next: AppState = { ...emptyState(), ...st, version: STATE_VERSION, demo: false, onboarded: true, active: undefined, routines: st.routines?.length ? st.routines : emptyState().routines };
+      AsyncStorage.setItem(KEY_REAL, JSON.stringify(next)).catch(() => {});
+      setState(next);
+      return { habits: next.habits.length, workouts: next.workouts.length };
+    },
+    /** Add workouts from a Freeweight, Hevy or Strong CSV. */
+    addImportedWorkouts: (workouts: Workout[], exercises: Exercise[]) => update((s) => ({
+      ...s,
+      workouts: [...s.workouts, ...workouts],
+      customExercises: [...(s.customExercises ?? []), ...exercises.filter((e) => !(s.customExercises ?? []).some((x) => x.id === e.id))],
+    })),
 
     finishOnboarding: (c: OnboardingChoices) => update((s) => {
       const habits: Habit[] = [];
@@ -103,7 +182,8 @@ function useStoreValue() {
       });
       return {
         ...s, onboarded: true, demo: false, why: c.why.trim() || s.why, habits, logs: [],
-        workouts: c.importFreeweight ? seedWorkouts() : [],
+        workouts: c.imported,
+        customExercises: c.importedExercises,
         settings: { ...s.settings, trainDays: c.trainDays, split: c.split, allowFloor: c.allowFloor, messageTime: c.messageTime },
       };
     }),

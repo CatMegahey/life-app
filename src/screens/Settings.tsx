@@ -6,6 +6,10 @@ import { C, F } from '../theme';
 import { Eyebrow, Mu, Row, Screen, T, Toggle } from '../ui/kit';
 import { Icon } from '../ui/Icon';
 import { useToast } from '../ui/Toast';
+import { pickText, shareText } from '../files';
+import { importWorkoutCsv } from '../data/importCsv';
+import { monthName } from '../dates';
+import { TODAY } from '../engine';
 
 export default function Settings() {
   const { state, actions } = useStore();
@@ -17,14 +21,39 @@ export default function Settings() {
   const nextRest = st.restSec >= 180 ? 60 : st.restSec + 30;
   const later = (what: string) => () => toast(`${what} is not in this prototype yet`);
 
-  const startOver = () => Alert.alert('Start over?', 'This clears everything on this phone and goes back to the welcome screen.', [
+  const startOver = () => Alert.alert('Delete all your data?', 'This clears your habits, logs and workouts on this phone and goes back to the welcome screen. Make a backup first if you might want them back.', [
     { text: 'Cancel', style: 'cancel' },
-    { text: 'Start over', style: 'destructive', onPress: () => { actions.startOver(); nav.resetTo([{ name: 'welcome' }]); } },
+    { text: 'Delete', style: 'destructive', onPress: () => { actions.startOver(); nav.resetTo([{ name: 'welcome' }]); } },
   ]);
-  const demo = () => Alert.alert('Load Cat\'s demo data?', 'Replaces what is on this phone with the sample data from the designs.', [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Load demo', onPress: () => { actions.loadDemo(); nav.home('today'); } },
-  ]);
+  const demo = async () => { await actions.loadDemo(); nav.home('today'); };
+  const exitDemo = async () => { await actions.exitDemo(); nav.resetTo([]); nav.home('today'); };
+  const backup = async () => {
+    try { await shareText(`steady-backup-${TODAY}.json`, actions.backupJson(state), 'application/json', 'public.json'); }
+    catch (e: any) { Alert.alert("Couldn't make a backup", e?.message ?? 'Something went wrong.'); }
+  };
+  const restore = async () => {
+    try {
+      const f = await pickText(['application/json', 'text/plain', '*/*']);
+      if (!f) return;
+      const go = () => {
+        try { const r = actions.restoreBackup(f.text); toast(`Restored ${r.habits} habits and ${r.workouts} workouts`); nav.home('today'); }
+        catch (e: any) { Alert.alert("Couldn't restore", e?.message); }
+      };
+      Alert.alert('Replace your data with this backup?', `Everything on this phone is replaced by ${f.name}.`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Restore', style: 'destructive', onPress: go }]);
+    } catch (e: any) { Alert.alert("Couldn't restore", e?.message ?? 'Something went wrong reading that file.'); }
+  };
+  const importCsv = async () => {
+    try {
+      const f = await pickText(['text/csv', 'text/comma-separated-values', 'text/plain', '*/*']);
+      if (!f) return;
+      const r = importWorkoutCsv(f.text, state.workouts, state.customExercises);
+      if (!r.workouts.length) { toast(r.skipped ? 'All of those workouts are already here' : 'No workouts found in that file'); return; }
+      actions.addImportedWorkouts(r.workouts, r.exercises);
+      toast(`Added ${r.workouts.length} workouts${r.skipped ? `, skipped ${r.skipped} already here` : ''}`);
+    } catch (e: any) { Alert.alert("Couldn't import", e?.message ?? 'Something went wrong reading that file.'); }
+  };
+  const since = state.habits.reduce((a, h) => (h.startDate < a ? h.startDate : a), TODAY);
+  const imported = state.workouts.filter((w) => w.source !== 'steady').length;
 
   return (
     <Screen title="Profile and settings">
@@ -34,7 +63,7 @@ export default function Settings() {
         </View>
         <View>
           <T style={{ fontFamily: F.semi, fontSize: 17 }}>Cat</T>
-          <Mu>{state.demo ? 'Using Steady since November' : 'New to Steady'} · {state.habits.length} habits</Mu>
+          <Mu>{state.demo ? 'Demo data · ' : ''}{since < TODAY ? `Using Steady since ${monthName(since)}` : 'New to Steady'} · {state.habits.length} habits</Mu>
         </View>
       </Row>
 
@@ -59,12 +88,27 @@ export default function Settings() {
       </Group>
       <Group title="Data">
         <Item label="Apple Health" value="Not connected" onPress={later('Apple Health')} />
-        <Item label="Freeweight import" value={state.workouts.some((w) => w.source === 'freeweight') ? `Done · ${state.workouts.filter((w) => w.source === 'freeweight').length} workouts` : 'Not imported'} />
-        <Item label="Export my data" value="CSV" onPress={later('Export')} />
+        {!state.demo ? (
+          <>
+            <Item label="Back up my data" value="File" onPress={backup} hint="Saves a file you can keep in Files, iCloud Drive or Google Drive" />
+            <Item label="Restore from a backup" value="" onPress={restore} />
+            <Item label="Import workouts" value={imported ? `${imported} imported` : 'CSV'} onPress={importCsv} hint="Freeweight, Hevy or Strong CSV export" />
+          </>
+        ) : null}
       </Group>
-      <Group title="Prototype">
-        <Item label="Load Cat's demo data" value="" onPress={demo} />
-        <Item label="Start over from Welcome" value="" onPress={startOver} danger />
+      <Mu>Your data lives on this phone, inside Expo Go. Deleting Expo Go deletes it, so make a backup now and then.</Mu>
+      <Group title="Demo">
+        {state.demo ? (
+          <>
+            <Item label="Back to my data" value="" onPress={exitDemo} />
+            <Item label="Reset the demo story" value="" onPress={() => { actions.resetDemo(); toast('Demo reset to 14 December'); }} />
+          </>
+        ) : (
+          <>
+            <Item label="Look around with demo data" value="" onPress={demo} hint="Your own data is kept separately" />
+            <Item label="Delete all my data" value="" onPress={startOver} danger />
+          </>
+        )}
       </Group>
       <Mu>Everything is private in this version. Sharing with friends comes later.</Mu>
     </Screen>

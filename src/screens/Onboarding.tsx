@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { OnboardingChoices, useStore } from '../store';
@@ -8,10 +8,12 @@ import { C, F } from '../theme';
 import { BackButton, Card, DayPicker, Eyebrow, H1, H2, Mu, Primary, Row, Secondary, T, TextButton, Toggle, s as ks } from '../ui/kit';
 import { Icon } from '../ui/Icon';
 import { DEFAULT_WHY } from '../data/seed';
+import { importWorkoutCsv } from '../data/importCsv';
+import { pickText } from '../files';
 
 // ---------- draft shared by the four onboarding steps ----------
 const initialDraft: OnboardingChoices = {
-  picks: ['train', 'no-alcohol', 'read-20'], importFreeweight: false, trainDays: [1, 0, 1, 0, 1, 0, 0], split: 'ppl', allowFloor: true,
+  picks: ['train', 'no-alcohol', 'read-20'], imported: [], importedExercises: [], trainDays: [1, 0, 1, 0, 1, 0, 0], split: 'ppl', allowFloor: true,
   why: DEFAULT_WHY, messageTime: '08:00', drinksPerWeek: 12, costPerDrink: 5.5,
 };
 const DraftCtx = createContext<{ d: OnboardingChoices; set: (p: Partial<OnboardingChoices>) => void }>({ d: initialDraft, set: () => {} });
@@ -53,6 +55,17 @@ export function Welcome() {
   const nav = useNav();
   const { actions } = useStore();
   const insets = useSafeAreaInsets();
+  const restore = async () => {
+    try {
+      const f = await pickText(['application/json', 'text/plain', '*/*']);
+      if (!f) return;
+      actions.restoreBackup(f.text);
+      nav.resetTo([]);
+      nav.home('today');
+    } catch (e: any) {
+      Alert.alert("Couldn't restore", e?.message ?? 'Something went wrong reading that file.');
+    }
+  };
   const points = [
     { badge: '✓', text: 'Finish a workout and your training habit ticks itself off' },
     { badge: '½', text: 'Busy day? A 10-minute session still keeps your streak' },
@@ -81,7 +94,8 @@ export function Welcome() {
         <Primary label="Continue with Apple" onPress={() => nav.push({ name: 'pickHabits' })} style={{ backgroundColor: C.amber }} textStyle={{ color: C.ink }} />
         <Secondary label="Continue with Google" onPress={() => nav.push({ name: 'pickHabits' })} />
         <Secondary label="Sign up with email" onPress={() => nav.push({ name: 'pickHabits' })} />
-        <TextButton label="I already have an account" onPress={() => { actions.loadDemo(); nav.resetTo([]); nav.home('today'); }} style={{ alignSelf: 'center' }} textStyle={{ color: '#FFFFFF' }} />
+        <TextButton label="Restore from a backup" onPress={restore} style={{ alignSelf: 'center' }} textStyle={{ color: '#FFFFFF' }} />
+        <TextButton label="Look around with demo data" onPress={async () => { await actions.loadDemo(); nav.resetTo([]); nav.home('today'); }} style={{ alignSelf: 'center' }} textStyle={{ color: C.greenInk }} />
       </View>
     </ScrollView>
   );
@@ -142,6 +156,20 @@ export function TrainingSetup({ editing }: { editing?: boolean }) {
   const d = editing ? { ...draft.d, ...local } : draft.d;
   const set = (p: Partial<OnboardingChoices>) => (editing ? setLocal((x) => ({ ...x, ...p })) : draft.set(p));
   const count = d.trainDays.filter(Boolean).length;
+  const [importing, setImporting] = useState(false);
+  const importCsv = async () => {
+    try {
+      setImporting(true);
+      const f = await pickText(['text/csv', 'text/comma-separated-values', 'text/plain', '*/*']);
+      if (!f) return;
+      const r = importWorkoutCsv(f.text, []);
+      if (!r.workouts.length) throw new Error('No workouts found in that file.');
+      draft.set({ imported: r.workouts, importedExercises: r.exercises });
+    } catch (e: any) {
+      Alert.alert("Couldn't import", e?.message ?? 'Something went wrong reading that file.');
+    } finally { setImporting(false); }
+  };
+  const nImp = draft.d.imported.length;
 
   const save = () => {
     if (editing) { actions.updateSettings({ trainDays: d.trainDays, split: d.split, allowFloor: d.allowFloor }); nav.pop(); }
@@ -157,11 +185,11 @@ export function TrainingSetup({ editing }: { editing?: boolean }) {
           </View>
           <View style={{ flex: 1 }}>
             <T style={{ fontFamily: F.semi }}>Bring your Freeweight data</T>
-            <Mu>3 routines, 41 workouts, all your records</Mu>
+            <Mu>{nImp ? `${nImp} workouts ready to bring in` : 'In Freeweight: Settings → Download CSV. Hevy and Strong files work too.'}</Mu>
           </View>
-          <Pressable accessibilityRole="button" accessibilityState={{ selected: d.importFreeweight }} onPress={() => set({ importFreeweight: !d.importFreeweight })}
-            style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: 12, justifyContent: 'center', backgroundColor: d.importFreeweight ? C.greenSoft : C.green }}>
-            <Text style={{ fontFamily: F.bold, color: d.importFreeweight ? C.green : '#FFFFFF' }}>{d.importFreeweight ? 'Imported' : 'Import'}</Text>
+          <Pressable accessibilityRole="button" disabled={importing} onPress={importCsv}
+            style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: 12, justifyContent: 'center', backgroundColor: nImp ? C.greenSoft : C.green }}>
+            <Text style={{ fontFamily: F.bold, color: nImp ? C.green : '#FFFFFF' }}>{importing ? '…' : nImp ? 'Imported' : 'Import'}</Text>
           </Pressable>
         </Card>
       ) : null}

@@ -22,7 +22,8 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-font"
+      "expo-font",
+      "expo-sharing"
     ],
     "splash": {
       "backgroundColor": "#F6F4EF"

@@ -20,8 +20,13 @@ export const EXERCISES: Exercise[] = [
   { id: 'pike', name: 'Pike Push Up', muscle: 'Shoulders', equipment: 'Bodyweight', init: 'PK', howTo: 'Hips high, lower the top of your head towards the floor between your hands, then press back up.' },
 ];
 
-export const exerciseById = (id: string) => EXERCISES.find((e) => e.id === id)!;
-export const isBodyweight = (id: string) => exerciseById(id)?.equipment === 'Bodyweight';
+// Exercises that came in with an imported workout history and aren't in the built-in list.
+let CUSTOM: Exercise[] = [];
+export const setCustomExercises = (list: Exercise[]) => { CUSTOM = list; };
+export const allExercises = () => [...EXERCISES, ...CUSTOM];
+export const exerciseById = (id: string): Exercise =>
+  allExercises().find((e) => e.id === id) ?? { id, name: id, muscle: 'Other', equipment: 'Machine', init: id.slice(0, 2).toUpperCase() };
+export const isBodyweight = (id: string) => exerciseById(id).equipment === 'Bodyweight';
 
 const s = (n: number, kg: number, reps: number) => Array.from({ length: n }, () => ({ kg, reps }));
 

@@ -32,7 +32,7 @@ export default function Progress() {
       <Row gap={10}>
         <Stat big={String(train ? weekStreak(state, train.goal) : 0)} label="week streak" />
         <Stat big={String(state.workouts.length)} label="workouts" />
-        <Stat big={String(records(state).filter((r) => !train || r.date >= train.startDate).length)} label={train && state.demo ? 'records since Nov' : 'records'} />
+        <Stat big={String(records(state).filter((r) => !train || r.date >= train.startDate).length)} label={train && train.startDate < TODAY ? `records since ${fmtShort(train.startDate).split(' ')[1]}` : 'records'} />
       </Row>
 
       {state.workouts.length ? (

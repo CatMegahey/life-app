@@ -5,9 +5,9 @@ import { useNav } from '../nav';
 import { C, F, shadow } from '../theme';
 import { Mu, Row, Screen, Secondary, s as ks } from '../ui/kit';
 import { useToast } from '../ui/Toast';
-import { EXERCISES } from '../data/catalog';
+import { allExercises } from '../data/catalog';
 
-const MUSCLES = ['All', 'Chest', 'Back', 'Shoulders', 'Legs', 'Arms', 'Core'];
+const MUSCLES = ['All', 'Chest', 'Back', 'Shoulders', 'Legs', 'Arms', 'Core', 'Other'];
 
 export default function Exercises() {
   const { state } = useStore();
@@ -16,6 +16,7 @@ export default function Exercises() {
   const [m, setM] = useState('All');
   const [q, setQ] = useState('');
   const sessions = (id: string) => state.workouts.filter((w) => w.sets.some((x) => x.exerciseId === id)).length;
+  const EXERCISES = allExercises();
   const items = EXERCISES.filter((x) => (m === 'All' || x.muscle === m) && x.name.toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => sessions(b.id) - sessions(a.id));
 

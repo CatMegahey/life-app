@@ -93,7 +93,7 @@ export default function Shell() {
           </View>
         </View>
       ) : null}
-      {nav.stack.map((r, i) => (
+      {(!state.onboarded && !nav.stack.length ? [{ name: 'welcome' } as Route] : nav.stack).map((r, i) => (
         <Layer key={i + r.name} animate={i > 0 || state.onboarded}>{renderRoute(r)}</Layer>
       ))}
       <LogSheet />

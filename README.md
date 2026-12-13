@@ -27,14 +27,17 @@ To publish a new version to the same link: `EXPO_TOKEN=... npx eas-cli update --
 
 You can also open it in a browser with `npx expo start --web`. On the web, the confirmation dialogs (start over, load demo, discard workout) don't show.
 
-## Two ways in
+## Your data and the demo
 
-- **"I already have an account"** on the Welcome screen loads Cat's demo data, the same story as the designs. That means 41 workouts imported from Freeweight, a 6-week training streak, No alcohol since 3 November with one honest slip on 8 December, Read 20 minutes, and Phone away by 22:00.
-- **Sign up (Apple, Google or email)** runs the onboarding: pick habits, set up training (you can import the Freeweight history or not), then write your why. You start on day 1.
+- **Sign up (Apple, Google or email)** runs the onboarding: pick habits, set up training, write your why. Your own data follows the **real date**. On the training step you can bring in your workout history from a CSV file. In Freeweight that's Settings → Download CSV. Hevy and Strong exports work too.
+- **Look around with demo data** opens Cat's demo story, the same one as the designs, fixed on Monday 14 December. The demo is stored separately. A banner on Today takes you back to your own data, which the demo never changes.
+- **Settings → Data:**
+  - **Back up my data** saves a `.json` file through the share sheet (Files, iCloud Drive, Google Drive, mail).
+  - **Restore from a backup** brings that file back.
+  - **Import workouts** adds more from a CSV, and skips workouts that are already there.
+- **Restore from a backup** on the Welcome screen gets you back in on a new phone.
 
-You can switch between the two later in **Settings → Prototype**. The app keeps your data on the phone between launches.
-
-The app always runs on the demo day, **Monday 14 December**, so every screen tells the same story.
+Data is stored on the phone, inside Expo Go. Deleting Expo Go deletes it, so make a backup now and then.
 
 ## What works
 
@@ -50,7 +53,7 @@ Nothing in this version is social, and there are no points or levels.
 
 ## Not in this prototype
 
-These show a short "not in this prototype yet" message: notifications and the daily message time, Apple Health, body measurements, custom exercises, data export, and editing baselines after setup. There are no accounts. Sign-in buttons just start onboarding, and data stays on the phone. Upper/Lower and Full body splits reuse the Push, Pull and Legs routines.
+These show a short "not in this prototype yet" message: notifications and the daily message time, Apple Health, body measurements, custom exercises, and editing baselines after setup. There are no accounts or cloud sync. Sign-in buttons just start onboarding. Upper/Lower and Full body splits reuse the Push, Pull and Legs routines.
 
 ## Code map
 

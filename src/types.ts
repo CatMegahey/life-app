@@ -62,7 +62,7 @@ export interface Workout {
   partial: boolean;
   sets: WorkoutSet[];
   mood?: Mood;
-  source: 'freeweight' | 'steady';
+  source: 'freeweight' | 'steady' | 'import';
 }
 
 export interface RoutineExercise {
@@ -83,7 +83,7 @@ export interface Routine {
 export interface Exercise {
   id: string;
   name: string;
-  muscle: 'Chest' | 'Back' | 'Shoulders' | 'Legs' | 'Arms' | 'Core';
+  muscle: 'Chest' | 'Back' | 'Shoulders' | 'Legs' | 'Arms' | 'Core' | 'Other';
   equipment: 'Barbell' | 'Dumbbell' | 'Bodyweight' | 'Cable' | 'Machine';
   init: string;
   howTo?: string;
@@ -123,6 +123,7 @@ export interface AppState {
   logs: Log[];
   workouts: Workout[];
   routines: Routine[];
+  customExercises?: Exercise[];
   settings: Settings;
   active?: ActiveWorkout;
   /** the workout just finished, for the summary screen */
